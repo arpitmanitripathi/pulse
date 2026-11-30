@@ -13,6 +13,7 @@ export function StatusPagesPage() {
   const pages = useApi<StatusPage[]>('/api/status-pages')
   const monitors = useApi<Monitor[]>('/api/monitors')
   const [editing, setEditing] = useState<StatusPage | 'new' | null>(null)
+  const [deleteError, setDeleteError] = useState<string>()
   const count = pages.data?.length ?? 0
 
   if (!pages.data || !monitors.data) {
@@ -45,6 +46,11 @@ export function StatusPagesPage() {
           <p>Create one to share your uptime with your users.</p>
         </Empty>
       )}
+      {deleteError && (
+        <div className="mb-4">
+          <ErrorNote error={deleteError} />
+        </div>
+      )}
       <ul className="space-y-3">
         {pages.data.map((p) => (
           <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -61,7 +67,7 @@ export function StatusPagesPage() {
                   <Button variant="secondary" onClick={() => setEditing(p)}>
                     Edit
                   </Button>
-                  <DeleteButton page={p} onDeleted={pages.reload} />
+                  <DeleteButton page={p} onDeleted={pages.reload} onError={setDeleteError} />
                 </div>
               )}
             </div>
@@ -72,7 +78,7 @@ export function StatusPagesPage() {
   )
 }
 
-function DeleteButton({ page, onDeleted }: { page: StatusPage; onDeleted: () => void }) {
+function DeleteButton({ page, onDeleted, onError }: { page: StatusPage; onDeleted: () => void; onError: (message: string | undefined) => void }) {
   const [busy, setBusy] = useState(false)
   const [confirm, confirmDialog] = useConfirm()
   return (
@@ -89,10 +95,12 @@ function DeleteButton({ page, onDeleted }: { page: StatusPage; onDeleted: () => 
         })
         if (!ok) return
         setBusy(true)
+        onError(undefined)
         try {
           await api(`/api/status-pages/${page.id}`, { method: 'DELETE' })
           onDeleted()
-        } catch {
+        } catch (e) {
+          onError(e instanceof ApiError ? e.message : 'Could not reach the server.')
           setBusy(false)
         }
       }}

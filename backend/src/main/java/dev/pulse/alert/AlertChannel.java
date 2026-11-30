@@ -73,6 +73,15 @@ public class AlertChannel {
 		return createdAt;
 	}
 
+	/** For a read-only demo visitor: "a•••@example.com" for an email, otherwise as {@link #maskedTarget()}. */
+	public String maskedTargetForDemo() {
+		if (type != AlertChannelType.EMAIL) {
+			return maskedTarget();
+		}
+		int at = target.lastIndexOf('@');
+		return at > 0 ? target.charAt(0) + "•••" + target.substring(at) : "•••";
+	}
+
 	/** Emails are shown in full; a webhook URL only as host + last 4 characters. */
 	public String maskedTarget() {
 		if (type == AlertChannelType.EMAIL) {

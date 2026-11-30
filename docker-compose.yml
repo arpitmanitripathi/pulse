@@ -48,6 +48,8 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
       AI_MODEL: ${AI_MODEL:-gemini-3.5-flash-lite}
+      # An existing account to offer as a read-only "Try the demo". Empty = no demo.
+      DEMO_EMAIL: ${DEMO_EMAIL:-}
     ports:
       - "${PULSE_PORT:-8080}:8080"
     depends_on:

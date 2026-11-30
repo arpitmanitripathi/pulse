@@ -21,6 +21,7 @@ export function Logo() {
 /** Header with navigation for logged-in pages. */
 export function Layout() {
   const { session, logout } = useSession()
+  const readOnly = session.status === 'signed-in' && session.user.readOnly
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
@@ -42,13 +43,24 @@ export function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            {session.status === 'signed-in' && <span className="hidden text-slate-500 sm:inline">{session.user.email}</span>}
+            {session.status === 'signed-in' && <span className="hidden text-slate-500 sm:inline">{readOnly ? 'Demo account' : session.user.email}</span>}
             <button type="button" onClick={() => void logout()} className="font-medium text-slate-600 hover:text-slate-900">
-              Log out
+              {readOnly ? 'Exit demo' : 'Log out'}
             </button>
           </div>
         </div>
       </header>
+      {readOnly && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50">
+          <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm text-amber-900">
+            You're exploring a <span className="font-medium">read-only demo</span>: look around freely, but changes are turned off.{' '}
+            <button type="button" onClick={() => void logout('/register')} className="font-medium underline hover:no-underline">
+              Create a free account
+            </button>{' '}
+            to monitor your own sites.
+          </p>
+        </div>
+      )}
       <main className="mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>

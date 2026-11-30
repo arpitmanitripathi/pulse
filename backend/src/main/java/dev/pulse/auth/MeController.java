@@ -1,5 +1,7 @@
 package dev.pulse.auth;
 
+import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,10 +27,14 @@ public class MeController {
 
 	@GetMapping("/api/me")
 	@Operation(summary = "The logged-in user")
-	public AuthController.UserResponse me(@AuthenticationPrincipal Jwt jwt) {
+	public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
 		User user = users.findById(CurrentUser.id(jwt))
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found."));
-		return new AuthController.UserResponse(user.getId(), user.getEmail());
+		return new MeResponse(user.getId(), user.getEmail(), JwtService.isReadOnly(jwt));
+	}
+
+	/** {@code readOnly}: a "Try the demo" session, which can look but not change anything. */
+	public record MeResponse(UUID id, String email, boolean readOnly) {
 	}
 
 }

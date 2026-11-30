@@ -37,15 +37,20 @@ public class RefreshToken {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** A demo session: it may read but not change anything. Carried over when the token is rotated. */
+	@Column(name = "read_only", nullable = false, updatable = false)
+	private boolean readOnly;
+
 	protected RefreshToken() {
 		// for JPA
 	}
 
-	public RefreshToken(UUID userId, String tokenHash, Instant createdAt, Instant expiresAt) {
+	public RefreshToken(UUID userId, String tokenHash, Instant createdAt, Instant expiresAt, boolean readOnly) {
 		this.userId = userId;
 		this.tokenHash = tokenHash;
 		this.createdAt = createdAt;
 		this.expiresAt = expiresAt;
+		this.readOnly = readOnly;
 	}
 
 	public boolean isRevoked() {
@@ -60,6 +65,10 @@ public class RefreshToken {
 		if (revokedAt == null) {
 			revokedAt = now;
 		}
+	}
+
+	public boolean isReadOnly() {
+		return readOnly;
 	}
 
 	public UUID getUserId() {

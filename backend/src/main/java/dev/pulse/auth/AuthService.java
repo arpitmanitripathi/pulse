@@ -40,12 +40,14 @@ public class AuthService {
 	private final AuthProperties properties;
 	private final Clock clock;
 	private final CommonPasswords commonPasswords;
+	private final DemoProperties demo;
 
 	/** Compared against when the email is unknown, so both cases take the same time. */
 	private final String dummyHash;
 
 	public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, PasswordEncoder passwordEncoder,
-			JwtService jwtService, AuthProperties properties, Clock clock, CommonPasswords commonPasswords) {
+			JwtService jwtService, AuthProperties properties, Clock clock, CommonPasswords commonPasswords,
+			DemoProperties demo) {
 		this.users = users;
 		this.refreshTokens = refreshTokens;
 		this.passwordEncoder = passwordEncoder;
@@ -53,6 +55,7 @@ public class AuthService {
 		this.properties = properties;
 		this.clock = clock;
 		this.commonPasswords = commonPasswords;
+		this.demo = demo;
 		this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
 	}
 
@@ -93,7 +96,28 @@ public class AuthService {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, INVALID_LOGIN);
 		}
 		log.info("auth.login user_id={}", user.get().getId());
-		return startSession(user.get());
+		return startSession(user.get(), false);
+	}
+
+	/** True when "Try the demo" is set up: a demo email is configured and that account exists. */
+	public boolean demoAvailable() {
+		return demoUser().isPresent();
+	}
+
+	/**
+	 * Starts a read-only session as the demo account, without a password. Visitors can look at everything
+	 * the account has, but every change is refused (SecurityConfig).
+	 */
+	@Transactional
+	public Session demoLogin() {
+		User user = demoUser()
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "The demo is not available right now."));
+		log.info("auth.demo_login user_id={}", user.getId());
+		return startSession(user, true);
+	}
+
+	private Optional<User> demoUser() {
+		return demo.enabled() ? users.findByEmail(normalizeEmail(demo.email())) : Optional.empty();
 	}
 
 	/**
@@ -121,7 +145,7 @@ public class AuthService {
 		token.revoke(now);
 		User user = users.findById(token.getUserId())
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, INVALID_SESSION));
-		return startSession(user);
+		return startSession(user, token.isReadOnly());
 	}
 
 	@Transactional
@@ -132,12 +156,12 @@ public class AuthService {
 		refreshTokens.findByTokenHash(sha256(rawToken)).ifPresent(token -> token.revoke(clock.instant()));
 	}
 
-	private Session startSession(User user) {
+	private Session startSession(User user, boolean readOnly) {
 		Instant now = clock.instant();
 		String rawRefresh = newRandomToken();
 		Instant refreshExpiresAt = now.plus(properties.refreshTokenTtl());
-		refreshTokens.save(new RefreshToken(user.getId(), sha256(rawRefresh), now, refreshExpiresAt));
-		JwtService.IssuedToken access = jwtService.issueAccessToken(user.getId());
+		refreshTokens.save(new RefreshToken(user.getId(), sha256(rawRefresh), now, refreshExpiresAt, readOnly));
+		JwtService.IssuedToken access = jwtService.issueAccessToken(user.getId(), readOnly);
 		return new Session(access.value(), access.expiresAt(), rawRefresh, refreshExpiresAt);
 	}
 
