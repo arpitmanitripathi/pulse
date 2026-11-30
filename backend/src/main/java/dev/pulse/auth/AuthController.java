@@ -51,6 +51,12 @@ public class AuthController {
 		return withSession(authService.login(request.email(), request.password()));
 	}
 
+	@PostMapping("/demo")
+	@Operation(summary = "Start a read-only session as the demo account (404 when the demo is off)")
+	public ResponseEntity<TokenResponse> demo() {
+		return withSession(authService.demoLogin());
+	}
+
 	@PostMapping("/refresh")
 	@Operation(summary = "Swap the refresh-token cookie for a new access token (the cookie is rotated)")
 	public ResponseEntity<TokenResponse> refresh(

@@ -24,9 +24,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
 	private static final Duration MINUTE = Duration.ofMinutes(1);
 
-	/** Where a password or an email address is tried; they share one allowance per IP. */
+	/**
+	 * Where a password or an email address is tried, and where a demo session is started (each one is a stored
+	 * session); they share one allowance per IP.
+	 */
 	static final Set<String> LIMITED_AUTH_PATHS = Set.of("/api/auth/login", "/api/auth/register",
-			"/api/auth/forgot-password", "/api/auth/reset-password");
+			"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/demo");
 
 	private final RateLimiter rateLimiter;
 	private final RateLimitProperties properties;

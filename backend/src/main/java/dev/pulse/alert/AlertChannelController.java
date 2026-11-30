@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.pulse.auth.JwtService;
 import dev.pulse.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -41,7 +42,8 @@ public class AlertChannelController {
 	@GetMapping
 	@Operation(summary = "Your alert channels (webhook URLs masked)")
 	public List<ChannelResponse> list(@AuthenticationPrincipal Jwt jwt) {
-		return service.list(CurrentUser.id(jwt)).stream().map(ChannelResponse::from).toList();
+		boolean demo = JwtService.isReadOnly(jwt);
+		return service.list(CurrentUser.id(jwt)).stream().map(c -> ChannelResponse.from(c, demo)).toList();
 	}
 
 	@PostMapping
@@ -50,7 +52,7 @@ public class AlertChannelController {
 			@Valid @RequestBody CreateChannelRequest request) {
 		AlertChannel channel = service.create(CurrentUser.id(jwt), request.type(), request.name(), request.target());
 		return ResponseEntity.created(URI.create("/api/alert-channels/" + channel.getId()))
-				.body(ChannelResponse.from(channel));
+				.body(ChannelResponse.from(channel, false));
 	}
 
 	@DeleteMapping("/{id}")
@@ -81,8 +83,10 @@ public class AlertChannelController {
 
 	public record ChannelResponse(UUID id, AlertChannelType type, String name, String target, Instant createdAt) {
 
-		static ChannelResponse from(AlertChannel c) {
-			return new ChannelResponse(c.getId(), c.getType(), c.getName(), c.maskedTarget(), c.getCreatedAt());
+		/** A demo visitor sees email addresses masked too: they belong to the demo account's owner. */
+		static ChannelResponse from(AlertChannel c, boolean demo) {
+			String target = demo ? c.maskedTargetForDemo() : c.maskedTarget();
+			return new ChannelResponse(c.getId(), c.getType(), c.getName(), target, c.getCreatedAt());
 		}
 	}
 

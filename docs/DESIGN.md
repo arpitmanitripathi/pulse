@@ -53,7 +53,7 @@ This document is the reference for how it works and why. Decisions are recorded 
 | Hourly rollup retention | 90 days |
 | Status page cache | 30 s in Redis |
 | Rate limit, public API | 60 requests / min / IP |
-| Rate limit, login, register, password reset | 10 requests / min / IP (shared) |
+| Rate limit, login, register, password reset, demo | 10 requests / min / IP (shared) |
 | Per user | 20 monitors, 5 alert channels, 3 status pages |
 | Passwords | 10 characters to 72 bytes, not in the bundled list of common passwords (case-insensitive) |
 | Password reset link | valid 30 min, single use; max 3 reset emails per address per hour |
@@ -104,7 +104,7 @@ No database transaction is ever held open during an HTTP check.
 | Table | Columns |
 |---|---|
 | `users` | id (UUID), email (unique, lower-case), password_hash, created_at |
-| `refresh_tokens` | id, user_id, token_hash, expires_at, revoked_at |
+| `refresh_tokens` | id, user_id, token_hash, expires_at, revoked_at, **read_only** (a demo session; V8) |
 | `password_reset_tokens` | id, user_id, token_hash (unique), expires_at, used_at, created_at |
 | `monitors` | id, user_id, name, url, method (GET/HEAD), interval_s, timeout_ms, expected_status (null), active, **state** (UP/DOWN/UNKNOWN), consecutive_failures, consecutive_successes, **next_check_at**, last_checked_at, **reset_at** (last create / URL change / resume), created_at |
 | `check_results` | id, monitor_id, checked_at, **scheduled_at** (when it was due; V7), success, status_code (null), latency_ms, error_type (NONE/TIMEOUT/DNS/TLS/CONNECTION/STATUS/BLOCKED), error_message |
@@ -201,6 +201,12 @@ so it can't be used to find out who is registered; the email is sent in the back
 max 3 emails per address per hour. `POST /api/auth/reset-password` checks the new password first, then consumes the
 token atomically (single use), sets the new password and ends every session of that user.
 
+**Read-only demo.** `DEMO_EMAIL` names an existing account. `POST /api/auth/demo` starts a session as that account
+without a password, and the session is marked read-only: the access token carries a `read_only` claim and the refresh
+token a `read_only` flag, so a refreshed session stays read-only. Spring Security lets such a session use only GET,
+HEAD and OPTIONS; anything else is 403. Alert email addresses are masked for it. The owner logs in to the same account
+with the password, as normal, to set up its monitors. Starting a demo session counts against the auth rate limit.
+
 **Authorisation.** Every user-owned resource is filtered by the logged-in user; another user's id
 returns **404**, not 403, so ids can't be probed.
 
@@ -220,7 +226,7 @@ returns **404**, not 403, so ids can't be probed.
 `https://discord.com/api/webhooks/…` (or `discordapp.com`). They still pass the SSRF guard when saved and when sent.
 A webhook URL works like a password, so the API only ever returns it masked.
 
-**Rate limits.** Redis fixed window per IP on login, register, forgot-password and reset-password (10 / min, shared) and `/api/public/**`
+**Rate limits.** Redis fixed window per IP on login, register, forgot-password, reset-password and demo (10 / min, shared) and `/api/public/**`
 (60 / min). Refresh and logout are not limited: the refresh token can't be guessed, and the app calls refresh
 on every page load. If Redis is down, requests are allowed rather than blocked.
 The client IP is the connection's address. Behind Caddy, Tomcat takes it from `X-Forwarded-For`, but only when the
@@ -232,7 +238,8 @@ request comes from a private address (the proxy on the Docker network); Caddy re
 |---|---|---|
 | POST | `/api/auth/register` · `/login` · `/refresh` · `/logout` | Auth |
 | POST | `/api/auth/forgot-password` · `/reset-password` | Password reset by email link |
-| GET | `/api/me` | Current user |
+| GET · POST | `/api/public/demo` · `/api/auth/demo` | Whether a demo is set up · start a read-only demo session |
+| GET | `/api/me` | Current user (`readOnly` for a demo session) |
 | GET, POST | `/api/monitors` | List with state + 24 h uptime (`uptime24h`, on every monitor response) / Create |
 | GET, PATCH, DELETE | `/api/monitors/{id}` | One monitor |
 | POST | `/api/monitors/{id}/pause` · `/resume` | Pause / resume |
@@ -246,7 +253,7 @@ request comes from a private address (the proxy on the Docker network); Caddy re
 | GET | `/actuator/health` | Health |
 
 ## Frontend pages
-`/login`, `/register`, `/forgot-password`, `/reset-password` · `/monitors` (list: state, 24 h uptime, latency sparkline) · `/monitors/new` ·
+`/login` (with "Try the demo" when one is set up; a demo session shows a read-only banner), `/register`, `/forgot-password`, `/reset-password` · `/monitors` (list: state, 24 h uptime, latency sparkline) · `/monitors/new` ·
 `/monitors/:id` (latency chart, uptime, recent checks, incidents; edit, pause/resume, delete) ·
 `/incidents/:id` (timeline + AI summary) · `/alerts` (channels + test button) ·
 `/status-pages` (create, edit, delete, link to the public page) · public `/s/:slug`.

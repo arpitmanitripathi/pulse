@@ -63,6 +63,10 @@ pulse:
     refresh-token-ttl: 7d
     cookie-secure: ${COOKIE_SECURE:true}
     app-url: ${APP_URL:http://localhost:5173}   # the web app's address, used in password reset emails
+  demo:
+    # An existing account that visitors can open read-only with "Try the demo", no password needed.
+    # Empty = no demo. Set up its monitors by logging in to it normally; demo visitors can't change anything.
+    email: ${DEMO_EMAIL:}
   ssrf:
     # Host names whose private addresses are allowed. EMPTY in every real deployment;
     # only the load-test stack sets it, to its WireMock target (docs/DESIGN.md).

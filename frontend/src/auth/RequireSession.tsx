@@ -9,7 +9,7 @@ export function RequireSession() {
   if (session.status === 'loading') return <Loading label="Checking your session…" />
   if (session.status === 'anonymous') {
     // An expired session comes back to this page after login; a deliberate log-out does not.
-    return session.loggedOut ? <Navigate to="/login" replace /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+    return session.loggedOut ? <Navigate to={session.next ?? '/login'} replace /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   return <Outlet />
 }

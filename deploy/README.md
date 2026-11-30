@@ -36,6 +36,14 @@ chmod 600 /opt/pulse/.env
 echo '15 3 * * * azureuser /opt/pulse/backup.sh >> /opt/pulse/backup.log 2>&1' | sudo tee /etc/cron.d/pulse-backup
 ```
 
+### Read-only demo (optional)
+
+1. Register an account for the demo on the live site, log in to it and add its monitors and a status page.
+2. Put `DEMO_EMAIL=<that email>` in `/opt/pulse/.env` and run `deploy/deploy.sh`.
+
+The login page then shows "Try the demo". Visitors can look at everything in that account, but every change is
+refused. You can still log in to it with its password to change it.
+
 ## Restore a backup
 
 ```bash

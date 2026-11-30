@@ -30,6 +30,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'signed-in', user: await api<User>('/api/me') })
   }, [])
 
+  const tryDemo = useCallback(async () => {
+    const tokens = await api<{ accessToken: string }>('/api/auth/demo', { method: 'POST' })
+    setAccessToken(tokens.accessToken)
+    setSession({ status: 'signed-in', user: await api<User>('/api/me') })
+  }, [])
+
   const register = useCallback(
     async (email: string, password: string) => {
       await api('/api/auth/register', { method: 'POST', body: { email, password } })
@@ -38,15 +44,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [login],
   )
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (next?: string) => {
     try {
       await api('/api/auth/logout', { method: 'POST' })
     } finally {
       setAccessToken(null)
-      setSession({ status: 'anonymous', loggedOut: true })
+      setSession({ status: 'anonymous', loggedOut: true, next })
     }
   }, [])
 
-  const value = useMemo(() => ({ session, login, register, logout }), [session, login, register, logout])
+  const value = useMemo(() => ({ session, login, register, tryDemo, logout }), [session, login, register, tryDemo, logout])
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

@@ -6,6 +6,8 @@ export type ErrorType = 'NONE' | 'TIMEOUT' | 'DNS' | 'TLS' | 'CONNECTION' | 'STA
 export interface User {
   id: string
   email: string
+  /** A "Try the demo" session: it can look at everything but change nothing. */
+  readOnly: boolean
 }
 
 export interface Monitor {
